@@ -1,4 +1,11 @@
+import { Link } from 'react-router-dom';
+import Alert from 'react-bootstrap/Alert';
+import useProductos from '../hooks/useProductos';
+
 function Inicio() {
+    const { productos, cargando, error } = useProductos();
+    const destacados = productos.slice(0, 3);
+
     return (
         <>
             <section className="hero">
@@ -16,47 +23,31 @@ function Inicio() {
             <section className="productos-destacados">
                 <h2>Productos destacados</h2>
 
-                <div className="container text-center">
-                    <div className="row">
+                {cargando && <p className="estado-catalogo">Cargando productos...</p>}
 
-                        <div className="col-12 col-md-4">
-                            <div className="tarjeta-producto">
-                                <img
-                                    src="/img/MANZANA-FUJI.jpg"
-                                    alt="Manzanas Fuji"
-                                    className="imagen-producto"
-                                />
-                                <h3>Manzanas Fuji</h3>
-                                <p>Frutas Frescas</p>
-                            </div>
+                {error && <Alert variant="danger">{error}</Alert>}
+
+                {!cargando && !error && (
+                    <div className="container text-center">
+                        <div className="row">
+                            {destacados.map((producto) => (
+                                <div className="col-12 col-md-4" key={producto.codigo}>
+                                    <div className="tarjeta-producto">
+                                        <Link to={`/productos/${producto.codigo}`}>
+                                            <img
+                                                src={producto.imagen}
+                                                alt={producto.nombre}
+                                                className="imagen-producto"
+                                            />
+                                            <h3>{producto.nombre}</h3>
+                                        </Link>
+                                        <p>{producto.categoria}</p>
+                                    </div>
+                                </div>
+                            ))}
                         </div>
-
-                        <div className="col-12 col-md-4">
-                            <div className="tarjeta-producto">
-                                <img
-                                    src="/img/naranja-valencia.webp"
-                                    alt="Naranjas Valencia"
-                                    className="imagen-producto"
-                                />
-                                <h3>Naranjas Valencia</h3>
-                                <p>Frutas Frescas</p>
-                            </div>
-                        </div>
-
-                        <div className="col-12 col-md-4">
-                            <div className="tarjeta-producto">
-                                <img
-                                    src="/img/platano.jpg"
-                                    alt="Plátanos Cavendish"
-                                    className="imagen-producto"
-                                />
-                                <h3>Plátanos Cavendish</h3>
-                                <p>Frutas Frescas</p>
-                            </div>
-                        </div>
-
                     </div>
-                </div>
+                )}
             </section>
 
             <section className="sobre-nosotros">

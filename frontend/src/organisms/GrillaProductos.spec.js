@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import GrillaProductos from './GrillaProductos';
 
 const productos = [
@@ -9,7 +10,9 @@ const productos = [
 describe('GrillaProductos', () => {
     it('renderiza una tarjeta por cada producto recibido', () => {
         const { container } = render(
-            <GrillaProductos productos={productos} onAgregar={() => {}} />
+            <MemoryRouter>
+                <GrillaProductos productos={productos} onAgregar={() => {}} />
+            </MemoryRouter>
         );
 
         expect(container.querySelectorAll('.tarjeta-producto').length).toBe(productos.length);

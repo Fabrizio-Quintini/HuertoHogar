@@ -27,14 +27,39 @@ src/
 │                SelectorCantidad, SelectorCategoria
 ├── organisms/   Navbar, Footer, GrillaProductos, TarjetaProducto, FilaCarrito
 ├── templates/   LayoutTienda (Navbar + main + Footer)
-├── pages/       Inicio, Productos, Carrito, Nosotros, Registro, Placeholder
+├── pages/       Inicio, Productos, DetalleProducto, Carrito, Nosotros, Registro, Placeholder
 ├── context/     CarritoContext (estado global del carrito)
-├── hooks/       useProductos (carga de datos)
-├── services/    productoService (acceso a datos)
+├── hooks/       useProductos, useCategorias (carga de datos desde la API)
+├── services/    productoService (cliente fetch de la API REST)
 ├── utils/       carrito (lógica de precios), formato (moneda)
-├── data/        productos (catálogo inicial)
+├── data/        productos (catálogo de respaldo y ejemplos)
 └── test/        setup (entorno común de pruebas)
 ```
+
+## Conexión con el backend
+
+El catálogo ya no se siembra en `localStorage`: `productoService` consume la
+API REST de `backend/` con `fetch`. Por defecto apunta a
+`http://localhost:8080/api`; se puede cambiar con la variable
+`REACT_APP_API_URL`:
+
+```bash
+REACT_APP_API_URL=http://localhost:8080/api npm start
+```
+
+El servicio adapta el modelo del backend al que ya usaban los componentes, de
+modo que el carrito y los filtros no cambiaron:
+
+| Backend | Frontend |
+| --- | --- |
+| `id` | `codigo` (string) |
+| `categoria.nombre` | `categoria` (string) |
+| `imagenUrl` | `imagen` |
+
+La página de inicio muestra los tres primeros productos activos y
+`/productos/:codigo` muestra el detalle. Si la API no responde, se muestra un
+mensaje de error y el selector de categorías conserva las categorías locales
+como respaldo.
 
 ---
 
@@ -228,7 +253,7 @@ salten de línea cuando no caben.
 ```
 frontend/karma.conf.js     configuración del runner
 frontend/src/test/setup.js  matchers propios y reseteo de localStorage
-frontend/src/**/*.spec.js   11 archivos de pruebas
+frontend/src/**/*.spec.js   14 archivos de pruebas (87 especificaciones)
 ```
 
 ## Qué se prueba y cómo
@@ -238,12 +263,15 @@ frontend/src/**/*.spec.js   11 archivos de pruebas
 | `utils/carrito.spec.js` | 31 | Lógica pura: normalización de cantidades, subtotal, envío, total, saneado de datos |
 | `context/CarritoContext.spec.js` | 11 | Agregar, acumular cantidad, eliminar, vaciar, persistencia, datos corruptos |
 | `molecules/SelectorCantidad.spec.js` | 10 | Límites 1–99, input editable, borrador, deshabilitado de botones |
-| `services/productoService.spec.js` | 8 | Siembra, alta, edición, baja, filtrado, reinicio, recuperación de imagen |
+| `services/productoService.spec.js` | 10 | Mapeo de la API, detalle, filtros, categorías, alta, baja, errores |
 | `pages/Productos.spec.js` | 6 | Carga, filtro por categoría, búsqueda, carrito, error, sin resultados |
+| `pages/DetalleProducto.spec.js` | 3 | Carga del detalle, error 404, agregar al carrito |
+| `pages/Inicio.spec.js` | 2 | Destacados desde la API y mensaje de error |
+| `hooks/useCategorias.spec.js` | 2 | Categorías desde la API y respaldo sin conexión |
 | `pages/Carrito.spec.js` | 3 | Listado, totales con envío, carrito vacío |
 | `molecules/ResumenCarrito.spec.js` | 2 | Render de importes y acciones deshabilitadas sin productos |
 | `organisms/FilaCarrito.spec.js` | 2 | Render de la línea y avisos al padre |
-| `organisms/TarjetaProducto.spec.js` | 2 | Render y callback `onAgregar` |
+| `organisms/TarjetaProducto.spec.js` | 3 | Render, enlace al detalle y callback `onAgregar` |
 | `organisms/GrillaProductos.spec.js` | 1 | Una tarjeta por producto |
 | `organisms/Navbar.spec.js` | 1 | Enlaces y contador del carrito |
 
@@ -322,14 +350,14 @@ toBeInTheDocument, toBeDisabled, toBeEnabled, toHaveTextContent
 
 1. Registra los matchers de DOM ( Jasmine exige registrarlos desde un `before`).
 2. Limpia `localStorage` en `beforeEach` y `afterEach`. Es indispensable:
-   el carrito y el catálogo persisten ahí, y sin el reseteo una prueba puede
-   observar el estado dejado por otra.
+   el carrito persiste ahí, y sin el reseteo una prueba puede observar el
+   estado dejado por otra.
 
 ## 3.2 Uso de mocks y datos de prueba
 
-**Spies para aislar el servicio de datos.** Las pruebas de página no tocan
-`localStorage` ni esperan el retardo real: reemplazan el método del servicio por
-un spy que devuelve una promesa resuelta con un catálogo controlado.
+**Spies para aislar el servicio de datos.** Las pruebas de página no hacen
+`fetch` real ni esperan la red: reemplazan el método del servicio por un spy
+que devuelve una promesa resuelta con un catálogo controlado.
 
 ```js
 // pages/Productos.spec.js
@@ -344,7 +372,7 @@ beforeEach(() => {
 componente notifica al padre sin renderizar el padre real.
 
 **Promesas rechazadas para el camino de error.** Para probar el estado de
-fallo no hace falta romper `localStorage`: se invierte el retorno del spy.
+fallo no hace falta caer el servidor: se invierte el retorno del spy.
 
 ```js
 it('muestra un mensaje de error cuando el servicio no puede responder', async () => {
@@ -430,10 +458,10 @@ TOTAL: 77 SUCCESS   (11 archivos de pruebas)
 
 | Indicador | Cobertura | Umbral |
 | --- | --- | --- |
-| Statements | 98.04 % (201/205) | 75 % |
-| Branches | 94.31 % (83/88) | 70 % |
-| Functions | 98.93 % (93/94) | 75 % |
-| Lines | 97.96 % (193/197) | 75 % |
+| Statements | 96.38 % (240/249) | 75 % |
+| Branches | 86.53 % (135/156) | 70 % |
+| Functions | 98.11 % (104/106) | 75 % |
+| Lines | 96.26 % (232/241) | 75 % |
 
 `npm run lint` sin errores.
 
@@ -506,8 +534,8 @@ No existía un error boundary, así que el usuario veía una pantalla en blanco.
 `calcularSubtotal` sí se defendía con `Array.isArray`, pero el provider no.
 
 Solución: `normalizarLineas()` valida y sanea cada línea al leer, descartando
-las inservibles y conservando las válidas. El mismo defecto existía en
-`productoService.leerDelAlmacen` y se corrigió ahí también.
+las inservibles y conservando las válidas. El catálogo ya no se guarda en
+`localStorage`: `productoService` lo obtiene desde la API REST.
 
 Ambos casos están cubiertos por pruebas de regresión que fallan si el defecto
 vuelve a aparecer.
@@ -526,6 +554,8 @@ npm run test:watch # pruebas en modo watch
 ```
 
 Tras `npm test`, el informe de cobertura queda en `coverage/html/index.html`.
+Las capturas del catálogo y del detalle conectados a la API están en
+`frontend/docs/`.
 
 > `npm test` requiere **Google Chrome** instalado, porque Karma ejecuta las
 > pruebas en un navegador real (headless) para poder verificar el DOM y el

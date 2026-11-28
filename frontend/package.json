@@ -26,7 +26,8 @@
     "globals": {
       "jasmine": "readonly",
       "spyOn": "readonly",
-      "fail": "readonly"
+      "fail": "readonly",
+      "expectAsync": "readonly"
     }
   },
   "browserslist": {

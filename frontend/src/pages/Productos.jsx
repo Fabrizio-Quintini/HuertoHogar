@@ -4,6 +4,7 @@ import Alert from 'react-bootstrap/Alert';
 import BarraFiltros from '../molecules/BarraFiltros';
 import { CATEGORIA_TODAS } from '../data/productos';
 import { useCarrito } from '../context/CarritoContext';
+import useCategorias from '../hooks/useCategorias';
 import useProductos from '../hooks/useProductos';
 import GrillaProductos from '../organisms/GrillaProductos';
 
@@ -20,6 +21,7 @@ export function filtrarProductos(productos, categoria, busqueda) {
 
 function Productos() {
     const { productos, cargando, error } = useProductos();
+    const { categorias } = useCategorias();
     const { agregar } = useCarrito();
     const location = useLocation();
     const history = useHistory();
@@ -74,6 +76,7 @@ function Productos() {
             <BarraFiltros
                 busqueda={busqueda}
                 categoria={categoria}
+                categorias={categorias}
                 onBusquedaChange={cambiarBusqueda}
                 onCategoriaChange={cambiarCategoria}
                 total={visibles.length}

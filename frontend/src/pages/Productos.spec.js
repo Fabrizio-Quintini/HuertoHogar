@@ -29,6 +29,9 @@ describe('Pagina Productos', () => {
         spyOn(productoService, 'listarProductos').and.returnValue(
             Promise.resolve(CATALOGO_PRUEBA)
         );
+        spyOn(productoService, 'listarCategorias').and.returnValue(
+            Promise.resolve(['Frutas Frescas', 'Productos Lácteos'])
+        );
     });
 
     it('pide los productos al servicio y renderiza una tarjeta por cada uno', async () => {

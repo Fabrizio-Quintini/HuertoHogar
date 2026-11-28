@@ -397,3 +397,53 @@ h3 {
     max-width: 800px;
     margin: 0 auto 30px;
 }
+
+/* =========================
+   DETALLE DE PRODUCTO
+   ========================= */
+
+.tarjeta-producto-enlace {
+    color: inherit;
+    text-decoration: none;
+}
+
+.tarjeta-producto-enlace:hover {
+    color: var(--color-verde);
+}
+
+.productos-destacados .tarjeta-producto a h3 {
+    color: var(--color-cafe);
+    font-family: 'Playfair Display', serif;
+}
+
+.detalle-producto {
+    padding: 40px 20px 70px;
+}
+
+.detalle-producto-contenido {
+    align-items: center;
+    margin: 0 auto;
+    max-width: 1100px;
+}
+
+.detalle-producto h1 {
+    color: var(--color-verde);
+    margin: 16px 0;
+}
+
+.detalle-producto-imagen {
+    border-radius: 8px;
+    max-height: 420px;
+    object-fit: cover;
+    width: 100%;
+}
+
+.detalle-producto-stock {
+    color: var(--color-texto-secundario);
+    font-size: 14px;
+}
+
+.enlace-volver {
+    display: inline-block;
+    margin-bottom: 24px;
+}

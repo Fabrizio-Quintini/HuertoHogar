@@ -1,1 +1,9 @@
 Contexto/
+
+### Node / React ###
+node_modules/
+build/
+coverage/
+.idea/
+.vscode/
+*.log

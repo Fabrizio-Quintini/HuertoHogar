@@ -1,94 +1,126 @@
-import productosIniciales from '../data/productos';
-import productoService, { CLAVE_PRODUCTOS } from './productoService';
+import productoService, { mapearProducto } from './productoService';
 
-describe('productoService', () => {
+const PRODUCTO_BACKEND = {
+    id: 1,
+    nombre: 'Manzanas Fuji',
+    descripcion: 'Manzanas Fuji crujientes',
+    precio: 1500,
+    stock: 20,
+    imagenUrl: '/img/MANZANA-FUJI.jpg',
+    unidadMedida: 'kg',
+    activo: true,
+    categoria: { id: 1, nombre: 'Frutas Frescas' }
+};
+
+function responder(datos, opciones = {}) {
+    return Promise.resolve({
+        ok: opciones.ok !== false,
+        status: opciones.status || 200,
+        json: () => Promise.resolve(datos)
+    });
+}
+
+describe('productoService (API REST)', () => {
     beforeEach(() => {
-        localStorage.clear();
+        spyOn(window, 'fetch').and.returnValue(responder([PRODUCTO_BACKEND]));
     });
 
-    it('siembra el almacen con los productos iniciales cuando esta vacio', async () => {
+    it('pide los productos activos y los adapta al modelo del frontend', async () => {
         const productos = await productoService.listarProductos();
 
-        expect(productos.length).toBe(productosIniciales.length);
-        expect(JSON.parse(localStorage.getItem(CLAVE_PRODUCTOS)).length).toBe(
-            productosIniciales.length
-        );
+        expect(window.fetch.calls.mostRecent().args[0]).toContain('/productos?activo=true');
+        expect(productos.length).toBe(1);
+        expect(productos[0].codigo).toBe('1');
+        expect(productos[0].categoria).toBe('Frutas Frescas');
+        expect(productos[0].imagen).toBe('/img/MANZANA-FUJI.jpg');
+        expect(productos[0].stock).toBe(20);
     });
 
-    it('crea, actualiza y elimina productos sobre el almacen del navegador', async () => {
-        const nuevoProducto = {
-            codigo: 'FR004',
-            nombre: 'Ciruelas',
-            categoria: 'Frutas Frescas',
-            precio: 1300
-        };
+    it('obtiene un producto por su codigo', async () => {
+        window.fetch.and.returnValue(responder(PRODUCTO_BACKEND));
 
-        const creados = await productoService.crearProducto(nuevoProducto);
-        expect(creados.length).toBe(productosIniciales.length + 1);
-        expect(creados[creados.length - 1].codigo).toBe('FR004');
+        const producto = await productoService.obtenerProducto('1');
 
-        const actualizados = await productoService.actualizarProducto('FR004', { precio: 1500 });
-        expect(actualizados.find((producto) => producto.codigo === 'FR004').precio).toBe(1500);
-
-        const restantes = await productoService.eliminarProducto('FR004');
-        expect(restantes.length).toBe(productosIniciales.length);
-        expect(JSON.parse(localStorage.getItem(CLAVE_PRODUCTOS)).length).toBe(
-            productosIniciales.length
-        );
+        expect(window.fetch.calls.mostRecent().args[0]).toContain('/productos/1');
+        expect(producto.nombre).toBe('Manzanas Fuji');
     });
 
-    // Regresión: un almacen corrupto con forma de objeto hacia fallar
-    // guardados.map() y dejaba el catalogo en blanco.
-    it('resiembra el almacen cuando lo guardado no es un array', async () => {
-        localStorage.setItem(CLAVE_PRODUCTOS, JSON.stringify({ producto: 'Manzana' }));
-
-        const productos = await productoService.listarProductos();
-
-        expect(Array.isArray(productos)).toBe(true);
-        expect(productos.length).toBe(productosIniciales.length);
-    });
-
-    it('resiembra el almacen cuando el JSON guardado esta corrupto', async () => {
-        localStorage.setItem(CLAVE_PRODUCTOS, 'no soy json');
-
-        const productos = await productoService.listarProductos();
-
-        expect(productos.length).toBe(productosIniciales.length);
-    });
-
-    it('filtra por categoria', async () => {
+    it('filtra por categoria sobre los productos de la API', async () => {
         const frutas = await productoService.listarPorCategoria('Frutas Frescas');
+        const lacteos = await productoService.listarPorCategoria('Categoria Inventada');
 
-        expect(frutas.length).toBeGreaterThan(0);
-        expect(frutas.every((producto) => producto.categoria === 'Frutas Frescas')).toBe(true);
+        expect(frutas.length).toBe(1);
+        expect(lacteos).toEqual([]);
     });
 
-    it('devuelve una lista vacia al filtrar por una categoria inexistente', async () => {
-        const productos = await productoService.listarPorCategoria('Categoria Inventada');
+    it('lista las categorias como nombres', async () => {
+        window.fetch.and.returnValue(responder([
+            { id: 1, nombre: 'Frutas Frescas' },
+            { id: 2, nombre: 'Verduras Orgánicas' }
+        ]));
 
-        expect(productos).toEqual([]);
+        const categorias = await productoService.listarCategorias();
+
+        expect(categorias).toEqual(['Frutas Frescas', 'Verduras Orgánicas']);
     });
 
-    it('reinicia los datos del almacen', async () => {
-        await productoService.crearProducto({
-            codigo: 'ZZ999',
-            nombre: 'Producto de prueba',
-            categoria: 'Frutas Frescas',
-            precio: 100
+    it('propaga el mensaje de error del servidor', async () => {
+        window.fetch.and.returnValue(responder(
+            { message: 'Producto no encontrado con id 99' },
+            { ok: false, status: 404 }
+        ));
+
+        await expectAsync(productoService.obtenerProducto('99'))
+            .toBeRejectedWithError('Producto no encontrado con id 99');
+    });
+
+    it('avisa cuando no hay conexion con el servidor', async () => {
+        window.fetch.and.returnValue(Promise.reject(new Error('NetworkError')));
+
+        await expectAsync(productoService.listarProductos())
+            .toBeRejectedWithError('No fue posible conectar con el servidor de HuertoHogar');
+    });
+
+    it('crea un producto enviando el categoriaId que espera el backend', async () => {
+        window.fetch.and.callFake((url) => {
+            if (url.includes('/categorias')) {
+                return responder([{ id: 1, nombre: 'Frutas Frescas' }]);
+            }
+            return responder(PRODUCTO_BACKEND);
         });
 
-        const productos = await productoService.reiniciarDatos();
+        await productoService.crearProducto({
+            nombre: 'Manzanas Fuji',
+            categoria: 'Frutas Frescas',
+            precio: 1500
+        });
 
-        expect(productos.length).toBe(productosIniciales.length);
-        expect(productos.find((producto) => producto.codigo === 'ZZ999')).toBeUndefined();
+        const opciones = window.fetch.calls.mostRecent().args[1];
+        expect(opciones.method).toBe('POST');
+        expect(JSON.parse(opciones.body).categoriaId).toBe(1);
     });
 
-    it('recupera la imagen original de un producto guardado', async () => {
-        await productoService.actualizarProducto('FR001', { imagen: '/img/rota.jpg' });
+    it('elimina un producto con DELETE', async () => {
+        window.fetch.and.returnValue(responder(null, { status: 204 }));
 
-        const productos = await productoService.listarProductos();
-        const manzana = productos.find((producto) => producto.codigo === 'FR001');
+        const resultado = await productoService.eliminarProducto('1');
 
-        expect(manzana.imagen).toBe(productosIniciales[0].imagen);
+        expect(window.fetch.calls.mostRecent().args[1].method).toBe('DELETE');
+        expect(resultado).toBe(true);
+    });
+
+    it('reinicia los datos consultando de nuevo la API', async () => {
+        const productos = await productoService.reiniciarDatos();
+
+        expect(productos[0].codigo).toBe('1');
+    });
+
+    it('adapta un producto con valores ausentes sin fallar', () => {
+        const adaptado = mapearProducto({ id: 7, nombre: 'Prueba', precio: 10 });
+
+        expect(adaptado.categoria).toBe('');
+        expect(adaptado.imagen).toBe('');
+        expect(adaptado.stock).toBe(0);
+        expect(adaptado.activo).toBe(true);
     });
 });
