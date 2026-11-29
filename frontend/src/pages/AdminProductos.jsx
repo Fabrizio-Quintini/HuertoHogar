@@ -10,10 +10,10 @@ import productoService from '../services/productoService';
 function AdminProductos() {
     const { productos, cargando, error, recargar } = useProductos();
     const [formulario, setFormulario] = useState({
-        codigo: '',
         nombre: '',
         categoria: CATEGORIAS[0],
         precio: '',
+        stock: '10',
         imagen: '/img/MANZANA-FUJI.jpg'
     });
     const [mensaje, setMensaje] = useState(null);
@@ -32,14 +32,15 @@ function AdminProductos() {
         try {
             await productoService.crearProducto({
                 ...formulario,
-                precio: Number(formulario.precio)
+                precio: Number(formulario.precio),
+                stock: Number(formulario.stock)
             });
             setMensaje('Producto creado exitosamente.');
             setFormulario({
-                codigo: '',
                 nombre: '',
                 categoria: CATEGORIAS[0],
                 precio: '',
+                stock: '10',
                 imagen: '/img/MANZANA-FUJI.jpg'
             });
             recargar();
@@ -68,16 +69,6 @@ function AdminProductos() {
             <Form onSubmit={manejarCrear} className="mb-5 p-4 border rounded bg-light">
                 <h4>Agregar Nuevo Producto</h4>
                 <div className="row g-3">
-                    <div className="col-md-2">
-                        <Form.Label>Código</Form.Label>
-                        <Form.Control
-                            name="codigo"
-                            placeholder="Ej: FR010"
-                            value={formulario.codigo}
-                            onChange={manejarCambio}
-                            required
-                        />
-                    </div>
                     <div className="col-md-4">
                         <Form.Label>Nombre</Form.Label>
                         <Form.Control
@@ -103,6 +94,16 @@ function AdminProductos() {
                             name="precio"
                             placeholder="2500"
                             value={formulario.precio}
+                            onChange={manejarCambio}
+                            required
+                        />
+                    </div>
+                    <div className="col-md-2">
+                        <Form.Label>Stock</Form.Label>
+                        <Form.Control
+                            type="number"
+                            name="stock"
+                            value={formulario.stock}
                             onChange={manejarCambio}
                             required
                         />

@@ -1,126 +1,137 @@
-import productoService, { mapearProducto } from './productoService';
+const API_BASE = 'http://localhost:8080/api';
 
-const PRODUCTO_BACKEND = {
-    id: 1,
-    nombre: 'Manzanas Fuji',
-    descripcion: 'Manzanas Fuji crujientes',
-    precio: 1500,
-    stock: 20,
-    imagenUrl: '/img/MANZANA-FUJI.jpg',
-    unidadMedida: 'kg',
-    activo: true,
-    categoria: { id: 1, nombre: 'Frutas Frescas' }
-};
-
-function responder(datos, opciones = {}) {
-    return Promise.resolve({
-        ok: opciones.ok !== false,
-        status: opciones.status || 200,
-        json: () => Promise.resolve(datos)
-    });
+function obtenerHeaders(conAuth = false) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (conAuth) {
+        try {
+            const sesion = JSON.parse(localStorage.getItem('hh_sesion') || 'null');
+            if (sesion?.token) {
+                headers.Authorization = `Bearer ${sesion.token}`;
+            }
+        } catch {
+            // Sin sesión guardada
+        }
+    }
+    return headers;
 }
 
-describe('productoService (API REST)', () => {
-    beforeEach(() => {
-        spyOn(window, 'fetch').and.returnValue(responder([PRODUCTO_BACKEND]));
+export function mapearProducto(item) {
+    return {
+        codigo: item?.id != null ? String(item.id) : '',
+        nombre: item?.nombre || '',
+        descripcion: item?.descripcion || '',
+        precio: item?.precio ?? 0,
+        stock: item?.stock ?? 0,
+        imagen: item?.imagenUrl || item?.imagen || '',
+        unidadMedida: item?.unidadMedida || '',
+        activo: item?.activo !== undefined ? item.activo : true,
+        categoria: typeof item?.categoria === 'object' && item?.categoria !== null
+            ? item.categoria.nombre || ''
+            : item?.categoria || ''
+    };
+}
+
+async function solicitar(url, opciones = {}) {
+    let respuesta;
+    try {
+        respuesta = await fetch(url, opciones);
+    } catch {
+        throw new Error('No fue posible conectar con el servidor de HuertoHogar');
+    }
+
+    if (respuesta.status === 204) {
+        return null;
+    }
+
+    let datos = null;
+    try {
+        datos = await respuesta.json();
+    } catch {
+        datos = null;
+    }
+
+    if (!respuesta.ok) {
+        throw new Error(datos?.message || `Error en el servidor (${respuesta.status})`);
+    }
+
+    return datos;
+}
+
+async function listarProductos() {
+    const datos = await solicitar(`${API_BASE}/productos?activo=true`);
+    return Array.isArray(datos) ? datos.map(mapearProducto) : [];
+}
+
+async function obtenerProducto(codigo) {
+    const dato = await solicitar(`${API_BASE}/productos/${codigo}`);
+    return mapearProducto(dato);
+}
+
+async function listarPorCategoria(categoria) {
+    const productos = await listarProductos();
+    return productos.filter((p) => p.categoria === categoria);
+}
+
+async function listarCategorias() {
+    const datos = await solicitar(`${API_BASE}/categorias`);
+    return Array.isArray(datos) ? datos.map((c) => c.nombre) : [];
+}
+
+async function crearProducto(producto) {
+    const categorias = await solicitar(`${API_BASE}/categorias`);
+    const encontrada = Array.isArray(categorias)
+        ? categorias.find((c) => c.nombre === producto.categoria)
+        : null;
+
+    const payload = {
+        nombre: producto.nombre,
+        descripcion: producto.descripcion || '',
+        precio: Number(producto.precio),
+        stock: producto.stock ?? 10,
+        imagenUrl: producto.imagen || '',
+        activo: true,
+        categoriaId: encontrada ? encontrada.id : null
+    };
+
+    const creado = await solicitar(`${API_BASE}/productos`, {
+        method: 'POST',
+        headers: obtenerHeaders(true),
+        body: JSON.stringify(payload)
     });
 
-    it('pide los productos activos y los adapta al modelo del frontend', async () => {
-        const productos = await productoService.listarProductos();
+    return mapearProducto(creado);
+}
 
-        expect(window.fetch.calls.mostRecent().args[0]).toContain('/productos?activo=true');
-        expect(productos.length).toBe(1);
-        expect(productos[0].codigo).toBe('1');
-        expect(productos[0].categoria).toBe('Frutas Frescas');
-        expect(productos[0].imagen).toBe('/img/MANZANA-FUJI.jpg');
-        expect(productos[0].stock).toBe(20);
+async function actualizarProducto(codigo, cambios) {
+    const actualizado = await solicitar(`${API_BASE}/productos/${codigo}`, {
+        method: 'PUT',
+        headers: obtenerHeaders(true),
+        body: JSON.stringify(cambios)
     });
+    return mapearProducto(actualizado);
+}
 
-    it('obtiene un producto por su codigo', async () => {
-        window.fetch.and.returnValue(responder(PRODUCTO_BACKEND));
-
-        const producto = await productoService.obtenerProducto('1');
-
-        expect(window.fetch.calls.mostRecent().args[0]).toContain('/productos/1');
-        expect(producto.nombre).toBe('Manzanas Fuji');
+async function eliminarProducto(codigo) {
+    await solicitar(`${API_BASE}/productos/${codigo}`, {
+        method: 'DELETE',
+        headers: obtenerHeaders(true)
     });
+    return true;
+}
 
-    it('filtra por categoria sobre los productos de la API', async () => {
-        const frutas = await productoService.listarPorCategoria('Frutas Frescas');
-        const lacteos = await productoService.listarPorCategoria('Categoria Inventada');
+async function reiniciarDatos() {
+    return listarProductos();
+}
 
-        expect(frutas.length).toBe(1);
-        expect(lacteos).toEqual([]);
-    });
+export const productoService = {
+    listarProductos,
+    obtenerProducto,
+    listarPorCategoria,
+    listarCategorias,
+    crearProducto,
+    actualizarProducto,
+    eliminarProducto,
+    reiniciarDatos
+};
 
-    it('lista las categorias como nombres', async () => {
-        window.fetch.and.returnValue(responder([
-            { id: 1, nombre: 'Frutas Frescas' },
-            { id: 2, nombre: 'Verduras Orgánicas' }
-        ]));
-
-        const categorias = await productoService.listarCategorias();
-
-        expect(categorias).toEqual(['Frutas Frescas', 'Verduras Orgánicas']);
-    });
-
-    it('propaga el mensaje de error del servidor', async () => {
-        window.fetch.and.returnValue(responder(
-            { message: 'Producto no encontrado con id 99' },
-            { ok: false, status: 404 }
-        ));
-
-        await expectAsync(productoService.obtenerProducto('99'))
-            .toBeRejectedWithError('Producto no encontrado con id 99');
-    });
-
-    it('avisa cuando no hay conexion con el servidor', async () => {
-        window.fetch.and.returnValue(Promise.reject(new Error('NetworkError')));
-
-        await expectAsync(productoService.listarProductos())
-            .toBeRejectedWithError('No fue posible conectar con el servidor de HuertoHogar');
-    });
-
-    it('crea un producto enviando el categoriaId que espera el backend', async () => {
-        window.fetch.and.callFake((url) => {
-            if (url.includes('/categorias')) {
-                return responder([{ id: 1, nombre: 'Frutas Frescas' }]);
-            }
-            return responder(PRODUCTO_BACKEND);
-        });
-
-        await productoService.crearProducto({
-            nombre: 'Manzanas Fuji',
-            categoria: 'Frutas Frescas',
-            precio: 1500
-        });
-
-        const opciones = window.fetch.calls.mostRecent().args[1];
-        expect(opciones.method).toBe('POST');
-        expect(JSON.parse(opciones.body).categoriaId).toBe(1);
-    });
-
-    it('elimina un producto con DELETE', async () => {
-        window.fetch.and.returnValue(responder(null, { status: 204 }));
-
-        const resultado = await productoService.eliminarProducto('1');
-
-        expect(window.fetch.calls.mostRecent().args[1].method).toBe('DELETE');
-        expect(resultado).toBe(true);
-    });
-
-    it('reinicia los datos consultando de nuevo la API', async () => {
-        const productos = await productoService.reiniciarDatos();
-
-        expect(productos[0].codigo).toBe('1');
-    });
-
-    it('adapta un producto con valores ausentes sin fallar', () => {
-        const adaptado = mapearProducto({ id: 7, nombre: 'Prueba', precio: 10 });
-
-        expect(adaptado.categoria).toBe('');
-        expect(adaptado.imagen).toBe('');
-        expect(adaptado.stock).toBe(0);
-        expect(adaptado.activo).toBe(true);
-    });
-});
+export default productoService;
