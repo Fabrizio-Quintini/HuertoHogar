@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Switch } from 'react-router-dom';
 import RutaAdmin from '../components/RutaAdmin';
+import { CATEGORIAS } from '../data/productos';
 import Navbar from '../organisms/Navbar';
 import AdminProductos from '../pages/AdminProductos';
 import Login from '../pages/Login';
@@ -55,7 +56,7 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
             if (url.includes('/categorias')) {
                 return Promise.resolve({
                     ok: true,
-                    json: () => Promise.resolve([{ id: 1, nombre: 'Frutas Frescas' }])
+                    json: () => Promise.resolve([{ id: 1, nombre: CATEGORIAS[0] }])
                 });
             }
             if (url.includes('/productos') && opts.method === 'POST') {
@@ -65,7 +66,7 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
                         id: 10,
                         nombre: 'Frutillas Orgánicas',
                         precio: 2500,
-                        categoria: { id: 1, nombre: 'Frutas Frescas' }
+                        categoria: { id: 1, nombre: CATEGORIAS[0] }
                     })
                 });
             }
@@ -81,7 +82,7 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
                         precio: 1500,
                         stock: 10,
                         activo: true,
-                        categoria: { id: 1, nombre: 'Frutas Frescas' }
+                        categoria: { id: 1, nombre: CATEGORIAS[0] }
                     }
                 ])
             });
@@ -202,16 +203,16 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
             rol: 'ROLE_ADMIN'
         }));
 
-        render(<AdminProductos />);
+        const { container } = render(<AdminProductos />);
 
         await waitFor(() => {
             expect(screen.getByText('Manzanas Fuji')).toBeTruthy();
         });
 
-        fireEvent.change(screen.getByPlaceholderText(/frutillas orgánicas/i), {
+        fireEvent.change(container.querySelector('input[name="nombre"]'), {
             target: { value: 'Frutillas Orgánicas' }
         });
-        fireEvent.change(screen.getByPlaceholderText('2500'), {
+        fireEvent.change(container.querySelector('input[name="precio"]'), {
             target: { value: '2500' }
         });
         fireEvent.click(screen.getByRole('button', { name: /crear producto/i }));
@@ -234,7 +235,7 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
     });
 
     it('valida campos y registra usuario en Registro', async () => {
-        render(
+        const { container } = render(
             <AuthProvider>
                 <MemoryRouter initialEntries={['/registro']}>
                     <Switch>
@@ -248,13 +249,13 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
         );
 
         fireEvent.click(screen.getByRole('button', { name: /registrarse/i }));
-        expect(screen.getAllByText(/obligatorio|válido|caracteres/i).length).toBeGreaterThan(0);
+        expect(container.querySelectorAll('.invalid-feedback').length).toBeGreaterThan(0);
 
-        fireEvent.change(screen.getByLabelText(/^nombre/i), { target: { value: 'Ana' } });
-        fireEvent.change(screen.getByLabelText(/apellido/i), { target: { value: 'Pérez' } });
-        fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'ana@test.cl' } });
-        fireEvent.change(screen.getByLabelText(/^contraseña/i), { target: { value: '123456' } });
-        fireEvent.change(screen.getByLabelText(/confirmar contraseña/i), { target: { value: '123456' } });
+        fireEvent.change(container.querySelector('input[name="nombre"]'), { target: { value: 'Ana' } });
+        fireEvent.change(container.querySelector('input[name="apellido"]'), { target: { value: 'Pérez' } });
+        fireEvent.change(container.querySelector('input[name="email"]'), { target: { value: 'ana@test.cl' } });
+        fireEvent.change(container.querySelector('input[name="contrasena"]'), { target: { value: '123456' } });
+        fireEvent.change(container.querySelector('input[name="confirmar"]'), { target: { value: '123456' } });
         fireEvent.click(screen.getByRole('button', { name: /registrarse/i }));
 
         await waitFor(() => {
