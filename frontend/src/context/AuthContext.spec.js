@@ -2,9 +2,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Switch } from 'react-router-dom';
 import RutaAdmin from '../components/RutaAdmin';
 import Navbar from '../organisms/Navbar';
+import AdminProductos from '../pages/AdminProductos';
 import Login from '../pages/Login';
-import { CarritoProvider } from './CarritoContext';
+import Registro from '../pages/Registro';
+import productoService from '../services/productoService';
 import { AuthProvider, useAuth } from './AuthContext';
+import { CarritoProvider } from './CarritoContext';
 
 function ConsumidorAuth() {
     const { sesion, estaAutenticado, esAdmin, login, registrar, logout } = useAuth();
@@ -23,10 +26,10 @@ function ConsumidorAuth() {
     );
 }
 
-describe('AuthContext, Login, Navbar y RutaAdmin', () => {
+describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
     beforeEach(() => {
         localStorage.clear();
-        spyOn(window, 'fetch').and.callFake((url) => {
+        spyOn(window, 'fetch').and.callFake((url, opts = {}) => {
             if (url.includes('/registro')) {
                 return Promise.resolve({
                     ok: true,
@@ -38,14 +41,49 @@ describe('AuthContext, Login, Navbar y RutaAdmin', () => {
                     })
                 });
             }
+            if (url.includes('/login')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve({
+                        token: 'token-admin',
+                        nombre: 'Administrador',
+                        email: 'admin@huertohogar.cl',
+                        rol: 'ROLE_ADMIN'
+                    })
+                });
+            }
+            if (url.includes('/categorias')) {
+                return Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve([{ id: 1, nombre: 'Frutas Frescas' }])
+                });
+            }
+            if (url.includes('/productos') && opts.method === 'POST') {
+                return Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve({
+                        id: 10,
+                        nombre: 'Frutillas Orgánicas',
+                        precio: 2500,
+                        categoria: { id: 1, nombre: 'Frutas Frescas' }
+                    })
+                });
+            }
+            if (url.includes('/productos') && opts.method === 'DELETE') {
+                return Promise.resolve({ ok: true, status: 204 });
+            }
             return Promise.resolve({
                 ok: true,
-                json: () => Promise.resolve({
-                    token: 'token-admin',
-                    nombre: 'Administrador',
-                    email: 'admin@huertohogar.cl',
-                    rol: 'ROLE_ADMIN'
-                })
+                json: () => Promise.resolve([
+                    {
+                        id: 1,
+                        nombre: 'Manzanas Fuji',
+                        precio: 1500,
+                        stock: 10,
+                        activo: true,
+                        categoria: { id: 1, nombre: 'Frutas Frescas' }
+                    }
+                ])
             });
         });
     });
@@ -82,8 +120,8 @@ describe('AuthContext, Login, Navbar y RutaAdmin', () => {
         expect(screen.getByTestId('nombre').textContent).toBe('Ana');
     });
 
-    it('redirige a /login si un visitante intenta acceder a /admin', () => {
-        render(
+    it('redirige a /login si un visitante intenta acceder a /admin y bloquea a ROLE_CLIENTE', () => {
+        const { unmount } = render(
             <AuthProvider>
                 <MemoryRouter initialEntries={['/admin']}>
                     <Switch>
@@ -97,6 +135,30 @@ describe('AuthContext, Login, Navbar y RutaAdmin', () => {
         );
 
         expect(screen.getByRole('heading', { name: /iniciar sesión/i })).toBeTruthy();
+        unmount();
+
+        localStorage.setItem('hh_sesion', JSON.stringify({
+            token: 'tk',
+            nombre: 'Cliente',
+            rol: 'ROLE_CLIENTE'
+        }));
+
+        render(
+            <AuthProvider>
+                <MemoryRouter initialEntries={['/admin']}>
+                    <Switch>
+                        <Route exact path="/">
+                            <div>Inicio Publico</div>
+                        </Route>
+                        <RutaAdmin path="/admin">
+                            <div>Panel Secreto</div>
+                        </RutaAdmin>
+                    </Switch>
+                </MemoryRouter>
+            </AuthProvider>
+        );
+
+        expect(screen.getByText('Inicio Publico')).toBeTruthy();
     });
 
     it('permite iniciar sesion en Login, muestra Panel Admin en Navbar y cierra sesion', async () => {
@@ -131,5 +193,72 @@ describe('AuthContext, Login, Navbar y RutaAdmin', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /cerrar sesión/i }));
         expect(screen.queryByText('Panel Admin')).toBeNull();
+    });
+
+    it('permite crear y eliminar productos en AdminProductos y envia token Bearer', async () => {
+        localStorage.setItem('hh_sesion', JSON.stringify({
+            token: 'jwt-admin-123',
+            nombre: 'Administrador',
+            rol: 'ROLE_ADMIN'
+        }));
+
+        render(<AdminProductos />);
+
+        await waitFor(() => {
+            expect(screen.getByText('Manzanas Fuji')).toBeTruthy();
+        });
+
+        fireEvent.change(screen.getByPlaceholderText(/frutillas orgánicas/i), {
+            target: { value: 'Frutillas Orgánicas' }
+        });
+        fireEvent.change(screen.getByPlaceholderText('2500'), {
+            target: { value: '2500' }
+        });
+        fireEvent.click(screen.getByRole('button', { name: /crear producto/i }));
+
+        await waitFor(() => {
+            expect(screen.getByText(/producto creado exitosamente/i)).toBeTruthy();
+        });
+
+        const llamadaPost = window.fetch.calls.all().find((c) => c.args[1]?.method === 'POST');
+        expect(llamadaPost.args[1].headers.Authorization).toBe('Bearer jwt-admin-123');
+
+        fireEvent.click(screen.getByRole('button', { name: /eliminar/i }));
+        await waitFor(() => {
+            const llamadaDelete = window.fetch.calls.all().find((c) => c.args[1]?.method === 'DELETE');
+            expect(llamadaDelete).toBeTruthy();
+        });
+
+        const actualizado = await productoService.actualizarProducto('1', { precio: 1800 });
+        expect(actualizado.codigo).toBe('1');
+    });
+
+    it('valida campos y registra usuario en Registro', async () => {
+        render(
+            <AuthProvider>
+                <MemoryRouter initialEntries={['/registro']}>
+                    <Switch>
+                        <Route path="/registro" component={Registro} />
+                        <Route exact path="/">
+                            <div>Inicio Registrado</div>
+                        </Route>
+                    </Switch>
+                </MemoryRouter>
+            </AuthProvider>
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: /registrarse/i }));
+        expect(screen.getAllByText(/obligatorio|válido|caracteres/i).length).toBeGreaterThan(0);
+
+        fireEvent.change(screen.getByLabelText(/^nombre/i), { target: { value: 'Ana' } });
+        fireEvent.change(screen.getByLabelText(/apellido/i), { target: { value: 'Pérez' } });
+        fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'ana@test.cl' } });
+        fireEvent.change(screen.getByLabelText(/^contraseña/i), { target: { value: '123456' } });
+        fireEvent.change(screen.getByLabelText(/confirmar contraseña/i), { target: { value: '123456' } });
+        fireEvent.click(screen.getByRole('button', { name: /registrarse/i }));
+
+        await waitFor(() => {
+            expect(screen.getByText('Inicio Registrado')).toBeTruthy();
+        });
     });
 });
