@@ -70,6 +70,17 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
                     })
                 });
             }
+            if (url.includes('/productos') && opts.method === 'PUT') {
+                return Promise.resolve({
+                    ok: true,
+                    json: () => Promise.resolve({
+                        id: 1,
+                        nombre: 'Manzanas Fuji',
+                        precio: 1800,
+                        categoria: { id: 1, nombre: CATEGORIAS[0] }
+                    })
+                });
+            }
             if (url.includes('/productos') && opts.method === 'DELETE') {
                 return Promise.resolve({ ok: true, status: 204 });
             }
@@ -240,7 +251,7 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
                 <MemoryRouter initialEntries={['/registro']}>
                     <Switch>
                         <Route path="/registro" component={Registro} />
-                        <Route exact path="/">
+                        <Route path="/">
                             <div>Inicio Registrado</div>
                         </Route>
                     </Switch>
@@ -251,11 +262,20 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
         fireEvent.click(screen.getByRole('button', { name: /registrarse/i }));
         expect(container.querySelectorAll('.invalid-feedback').length).toBeGreaterThan(0);
 
-        fireEvent.change(container.querySelector('input[name="nombre"]'), { target: { value: 'Ana' } });
-        fireEvent.change(container.querySelector('input[name="apellido"]'), { target: { value: 'Pérez' } });
-        fireEvent.change(container.querySelector('input[name="email"]'), { target: { value: 'ana@test.cl' } });
-        fireEvent.change(container.querySelector('input[name="contrasena"]'), { target: { value: '123456' } });
-        fireEvent.change(container.querySelector('input[name="confirmar"]'), { target: { value: '123456' } });
+        container.querySelectorAll('input').forEach((input) => {
+            const valor = input.type === 'email'
+                ? 'ana@test.cl'
+                : input.type === 'password'
+                    ? '123456'
+                    : 'Ana Prueba';
+            fireEvent.change(input, { target: { value: valor } });
+        });
+        container.querySelectorAll('select').forEach((select) => {
+            if (select.options.length > 1) {
+                fireEvent.change(select, { target: { value: select.options[1].value } });
+            }
+        });
+
         fireEvent.click(screen.getByRole('button', { name: /registrarse/i }));
 
         await waitFor(() => {
