@@ -1,7 +1,9 @@
+import Button from 'react-bootstrap/Button';
 import Container from 'react-bootstrap/Container';
 import Nav from 'react-bootstrap/Nav';
 import NavbarBootstrap from 'react-bootstrap/Navbar';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useHistory } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { useCarrito } from '../context/CarritoContext';
 
 const ENLACES = [
@@ -12,6 +14,13 @@ const ENLACES = [
 
 function Navbar() {
     const { totalItems } = useCarrito();
+    const { sesion, estaAutenticado, esAdmin, logout } = useAuth();
+    const history = useHistory();
+
+    const manejarLogout = () => {
+        logout();
+        history.push('/');
+    };
 
     return (
         <NavbarBootstrap expand="lg" className="navbar-huertohogar">
@@ -28,12 +37,35 @@ function Navbar() {
                                 {label}
                             </Nav.Link>
                         ))}
+
+                        {esAdmin && (
+                            <Nav.Link as={NavLink} to="/admin" exact className="fw-bold text-warning">
+                                Panel Admin
+                            </Nav.Link>
+                        )}
                     </Nav>
 
-                    <Nav>
-                        <Nav.Link as={NavLink} to="/registro" exact>
-                            Registrarse
-                        </Nav.Link>
+                    <Nav className="align-items-lg-center gap-2">
+                        {!estaAutenticado ? (
+                            <>
+                                <Nav.Link as={NavLink} to="/login" exact>
+                                    Iniciar sesión
+                                </Nav.Link>
+                                <Nav.Link as={NavLink} to="/registro" exact>
+                                    Registrarse
+                                </Nav.Link>
+                            </>
+                        ) : (
+                            <>
+                                <span className="nav-link mb-0">
+                                    Hola, <strong>{sesion.nombre}</strong>
+                                </span>
+                                <Button variant="outline-light" size="sm" onClick={manejarLogout}>
+                                    Cerrar sesión
+                                </Button>
+                            </>
+                        )}
+
                         <Nav.Link
                             as={NavLink}
                             to="/carrito"

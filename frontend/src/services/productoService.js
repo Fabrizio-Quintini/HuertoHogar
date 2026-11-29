@@ -1,141 +1,112 @@
-// CRA sustituye `process.env.REACT_APP_API_URL` en el build; Karma ejecuta el
-// mismo modulo en el navegador, donde `process` no existe.
-const URL_API = typeof process !== 'undefined' && process.env
-    ? process.env.REACT_APP_API_URL
-    : null;
-const API_BASE = (URL_API || 'http://localhost:8080/api').replace(/\/+$/, '');
+import productosIniciales from '../data/productos';
 
-/**
- * Adapta la respuesta del backend al modelo que ya usa el frontend:
- * { codigo, categoria (string), imagen }. Así el carrito, las tarjetas y los
- * filtros no necesitan conocer los nombres del API.
- */
-export function mapearProducto(productoBackend) {
-    return {
-        codigo: String(productoBackend.id),
-        nombre: productoBackend.nombre,
-        categoria: productoBackend.categoria?.nombre ?? '',
-        descripcion: productoBackend.descripcion ?? '',
-        precio: productoBackend.precio,
-        stock: productoBackend.stock ?? 0,
-        imagen: productoBackend.imagenUrl ?? '',
-        unidadMedida: productoBackend.unidadMedida ?? '',
-        activo: productoBackend.activo ?? true
-    };
-}
+export const CLAVE_PRODUCTOS = 'hh_productos';
+const API_PRODUCTOS = 'http://localhost:8080/api/productos';
 
-async function solicitar(ruta, opciones = {}) {
-    let respuesta;
-
+function obtenerHeadersAuth() {
     try {
-        respuesta = await fetch(`${API_BASE}${ruta}`, {
-            method: opciones.method || 'GET',
-            headers: { 'Content-Type': 'application/json' },
-            body: opciones.body
-        });
-    } catch (error) {
-        throw new Error('No fue posible conectar con el servidor de HuertoHogar');
+        const sesion = JSON.parse(localStorage.getItem('hh_sesion') || 'null');
+        return {
+            'Content-Type': 'application/json',
+            ...(sesion?.token ? { Authorization: `Bearer ${sesion.token}` } : {})
+        };
+    } catch {
+        return { 'Content-Type': 'application/json' };
     }
+}
 
-    if (!respuesta.ok) {
-        let mensaje = `Error ${respuesta.status} al consultar la API`;
-
-        try {
-            const cuerpo = await respuesta.json();
-            if (cuerpo && cuerpo.message) {
-                mensaje = cuerpo.message;
-            }
-        } catch (error) {
-            // El servidor no devolvió un cuerpo JSON; se conserva el mensaje genérico.
-        }
-
-        throw new Error(mensaje);
+function leerLocal() {
+    try {
+        const datos = JSON.parse(localStorage.getItem(CLAVE_PRODUCTOS) || 'null');
+        return Array.isArray(datos) ? datos : [...productosIniciales];
+    } catch {
+        return [...productosIniciales];
     }
+}
 
-    if (respuesta.status === 204) {
-        return null;
+function guardarLocal(lista) {
+    localStorage.setItem(CLAVE_PRODUCTOS, JSON.stringify(lista));
+    return lista;
+}
+
+async function listarProductos() {
+    try {
+        const res = await fetch(API_PRODUCTOS);
+        if (!res.ok) throw new Error('Error al listar productos');
+        return await res.json();
+    } catch {
+        return leerLocal();
     }
-
-    return respuesta.json();
 }
 
-function aCuerpoBackend(producto, categorias) {
-    const categoria = (Array.isArray(categorias) ? categorias : [])
-        .find((item) => item.nombre === producto.categoria);
-
-    return {
-        nombre: producto.nombre,
-        descripcion: producto.descripcion || '',
-        precio: Number(producto.precio) || 0,
-        stock: Number(producto.stock ?? 0),
-        imagenUrl: producto.imagen || '',
-        unidadMedida: producto.unidadMedida || 'unidad',
-        activo: producto.activo !== false,
-        categoriaId: categoria ? categoria.id : null
-    };
-}
-
-function listarProductos() {
-    return solicitar('/productos?activo=true').then((datos) =>
-        (Array.isArray(datos) ? datos : []).map(mapearProducto)
-    );
-}
-
-function listarPorCategoria(categoria) {
-    return listarProductos().then((productos) =>
-        productos.filter((producto) => producto.categoria === categoria)
-    );
-}
-
-function obtenerProducto(codigo) {
-    return solicitar(`/productos/${encodeURIComponent(codigo)}`).then(mapearProducto);
-}
-
-function listarCategorias() {
-    return solicitar('/categorias').then((datos) =>
-        (Array.isArray(datos) ? datos : []).map((categoria) => categoria.nombre ?? categoria)
-    );
+async function listarPorCategoria(categoria) {
+    const productos = await listarProductos();
+    return productos.filter((p) => p.categoria === categoria);
 }
 
 async function crearProducto(producto) {
-    const categorias = await solicitar('/categorias');
-    const creado = await solicitar('/productos', {
-        method: 'POST',
-        body: JSON.stringify(aCuerpoBackend(producto, categorias))
-    });
-
-    return mapearProducto(creado);
+    try {
+        const res = await fetch(API_PRODUCTOS, {
+            method: 'POST',
+            headers: obtenerHeadersAuth(),
+            body: JSON.stringify(producto)
+        });
+        if (!res.ok) throw new Error('No autorizado o datos inválidos');
+        return await res.json();
+    } catch (error) {
+        if (error.name === 'TypeError') {
+            const actuales = leerLocal();
+            guardarLocal([...actuales, { ...producto }]);
+            return producto;
+        }
+        throw error;
+    }
 }
 
 async function actualizarProducto(codigo, cambios) {
-    const [productoActual, categorias] = await Promise.all([
-        obtenerProducto(codigo),
-        solicitar('/categorias')
-    ]);
-    const fusionado = { ...productoActual, ...cambios };
-    const actualizado = await solicitar(`/productos/${encodeURIComponent(codigo)}`, {
-        method: 'PUT',
-        body: JSON.stringify(aCuerpoBackend(fusionado, categorias))
-    });
-
-    return mapearProducto(actualizado);
+    try {
+        const res = await fetch(`${API_PRODUCTOS}/${codigo}`, {
+            method: 'PUT',
+            headers: obtenerHeadersAuth(),
+            body: JSON.stringify(cambios)
+        });
+        if (!res.ok) throw new Error('No autorizado al actualizar');
+        return await res.json();
+    } catch (error) {
+        if (error.name === 'TypeError') {
+            const actualizados = leerLocal().map((p) =>
+                p.codigo === codigo ? { ...p, ...cambios } : p
+            );
+            return guardarLocal(actualizados);
+        }
+        throw error;
+    }
 }
 
-function eliminarProducto(codigo) {
-    return solicitar(`/productos/${encodeURIComponent(codigo)}`, { method: 'DELETE' })
-        .then(() => true);
+async function eliminarProducto(codigo) {
+    try {
+        const res = await fetch(`${API_PRODUCTOS}/${codigo}`, {
+            method: 'DELETE',
+            headers: obtenerHeadersAuth()
+        });
+        if (!res.ok) throw new Error('No autorizado al eliminar');
+    } catch (error) {
+        if (error.name === 'TypeError') {
+            const restantes = leerLocal().filter((p) => p.codigo !== codigo);
+            guardarLocal(restantes);
+            return;
+        }
+        throw error;
+    }
 }
 
-// El backend es la fuente de verdad: "reiniciar" significa volver a consultarlo.
 function reiniciarDatos() {
-    return listarProductos();
+    return guardarLocal([...productosIniciales]);
 }
 
 export const productoService = {
     listarProductos,
     listarPorCategoria,
-    obtenerProducto,
-    listarCategorias,
     crearProducto,
     actualizarProducto,
     eliminarProducto,

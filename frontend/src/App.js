@@ -1,12 +1,14 @@
 import { BrowserRouter as Router, Route, Switch } from 'react-router-dom';
-import LayoutTienda from './templates/LayoutTienda';
-import Placeholder from './pages/Placeholder';
-import Productos from './pages/Productos';
-import DetalleProducto from './pages/DetalleProducto';
+import RutaAdmin from './components/RutaAdmin';
+import AdminProductos from './pages/AdminProductos';
 import Carrito from './pages/Carrito';
 import Inicio from './pages/Inicio';
+import Login from './pages/Login';
 import Nosotros from './pages/Nosotros';
+import Placeholder from './pages/Placeholder';
+import Productos from './pages/Productos';
 import Registro from './pages/Registro';
+import LayoutTienda from './templates/LayoutTienda';
 
 function App() {
     return (
@@ -34,16 +36,6 @@ function App() {
 
                 <Route
                     exact
-                    path="/productos/:codigo"
-                    render={() => (
-                        <LayoutTienda>
-                            <DetalleProducto />
-                        </LayoutTienda>
-                    )}
-                />
-
-                <Route
-                    exact
                     path="/carrito"
                     render={() => (
                         <LayoutTienda>
@@ -56,7 +48,16 @@ function App() {
                     path="/nosotros"
                     render={() => (
                         <LayoutTienda>
-                                <Nosotros/>
+                            <Nosotros />
+                        </LayoutTienda>
+                    )}
+                />
+
+                <Route
+                    path="/login"
+                    render={() => (
+                        <LayoutTienda>
+                            <Login />
                         </LayoutTienda>
                     )}
                 />
@@ -69,6 +70,12 @@ function App() {
                         </LayoutTienda>
                     )}
                 />
+
+                <RutaAdmin path="/admin">
+                    <LayoutTienda>
+                        <AdminProductos />
+                    </LayoutTienda>
+                </RutaAdmin>
 
                 <Route
                     render={() => (
