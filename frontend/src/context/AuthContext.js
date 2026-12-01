@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+﻿import { createContext, useContext, useState } from 'react';
 
 export const CLAVE_SESION = 'hh_sesion';
 const API_AUTH = 'http://localhost:8080/api/auth';
@@ -24,74 +24,47 @@ export function AuthProvider({ children }) {
     };
 
     const login = async (email, contrasena) => {
+        let respuesta;
         try {
-            const respuesta = await fetch(`${API_AUTH}/login`, {
+            respuesta = await fetch(`${API_AUTH}/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, contrasena })
+                body: JSON.stringify({ email, password: contrasena })
             });
-
-            if (!respuesta.ok) {
-                throw new Error('Correo o contraseña incorrectos.');
-            }
-
-            const datos = await respuesta.json();
-            return guardarSesion(datos);
-        } catch (error) {
-            // Respaldo local si el backend Spring Boot aún no está encendido
-            if (error.name === 'TypeError') {
-                if (email === 'admin@huertohogar.cl' && contrasena === 'admin123') {
-                    return guardarSesion({
-                        token: 'token-demo-admin-jwt',
-                        nombre: 'Administrador',
-                        email,
-                        rol: 'ROLE_ADMIN'
-                    });
-                }
-                if (email && contrasena.length >= 6) {
-                    return guardarSesion({
-                        token: 'token-demo-cliente-jwt',
-                        nombre: email.split('@')[0],
-                        email,
-                        rol: 'ROLE_CLIENTE'
-                    });
-                }
-                throw new Error('Credenciales inválidas (usa admin@huertohogar.cl / admin123).');
-            }
-            throw error;
+        } catch {
+            throw new Error('No fue posible conectar con el servidor de HuertoHogar.');
         }
+
+        const datos = await respuesta.json().catch(() => null);
+        if (!respuesta.ok) {
+            throw new Error(datos?.message || 'Correo o contraseña incorrectos.');
+        }
+
+        return guardarSesion(datos);
     };
 
     const registrar = async (formulario) => {
+        let respuesta;
         try {
-            const respuesta = await fetch(`${API_AUTH}/registro`, {
+            respuesta = await fetch(`${API_AUTH}/registro`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    nombre: formulario.nombre,
-                    apellido: formulario.apellido,
+                    nombre: [formulario.nombre, formulario.apellido].filter(Boolean).join(' ').trim(),
                     email: formulario.email,
-                    contrasena: formulario.contrasena
+                    password: formulario.contrasena
                 })
             });
-
-            if (!respuesta.ok) {
-                throw new Error('No fue posible registrar el usuario.');
-            }
-
-            const datos = await respuesta.json();
-            return guardarSesion(datos);
-        } catch (error) {
-            if (error.name === 'TypeError') {
-                return guardarSesion({
-                    token: 'token-demo-cliente-jwt',
-                    nombre: formulario.nombre,
-                    email: formulario.email,
-                    rol: 'ROLE_CLIENTE'
-                });
-            }
-            throw error;
+        } catch {
+            throw new Error('No fue posible conectar con el servidor de HuertoHogar.');
         }
+
+        const datos = await respuesta.json().catch(() => null);
+        if (!respuesta.ok) {
+            throw new Error(datos?.message || 'No fue posible registrar el usuario.');
+        }
+
+        return guardarSesion(datos);
     };
 
     const logout = () => {
@@ -99,11 +72,12 @@ export function AuthProvider({ children }) {
         setSesion(null);
     };
 
+    const roles = Array.isArray(sesion?.roles) ? sesion.roles : (sesion?.rol ? [sesion.rol] : []);
     const valor = {
         sesion,
         token: sesion?.token || null,
         estaAutenticado: Boolean(sesion?.token),
-        esAdmin: sesion?.rol === 'ROLE_ADMIN',
+        esAdmin: roles.includes('ROLE_ADMIN'),
         login,
         registrar,
         logout

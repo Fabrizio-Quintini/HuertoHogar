@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+﻿import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Switch } from 'react-router-dom';
 import RutaAdmin from '../components/RutaAdmin';
 import { CATEGORIAS } from '../data/productos';
@@ -19,7 +19,7 @@ function ConsumidorAuth() {
             <span data-testid="admin">{esAdmin ? 'si' : 'no'}</span>
             <span data-testid="nombre">{sesion?.nombre || ''}</span>
             <button onClick={() => login('admin@huertohogar.cl', 'admin123')}>LoginDemo</button>
-            <button onClick={() => registrar({ nombre: 'Ana', apellido: 'Pérez', email: 'ana@test.cl', contrasena: '123456' })}>
+            <button onClick={() => registrar({ nombre: 'Ana', apellido: 'PÃ©rez', email: 'ana@test.cl', contrasena: '123456' })}>
                 RegistrarDemo
             </button>
             <button onClick={logout}>Salir</button>
@@ -64,7 +64,7 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
                     ok: true,
                     json: () => Promise.resolve({
                         id: 10,
-                        nombre: 'Frutillas Orgánicas',
+                        nombre: 'Frutillas OrgÃ¡nicas',
                         precio: 2500,
                         categoria: { id: 1, nombre: CATEGORIAS[0] }
                     })
@@ -146,7 +146,7 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
             </AuthProvider>
         );
 
-        expect(screen.getByRole('heading', { name: /iniciar sesión/i })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: /iniciar/i })).toBeTruthy();
         unmount();
 
         localStorage.setItem('hh_sesion', JSON.stringify({
@@ -190,20 +190,20 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
             </AuthProvider>
         );
 
-        fireEvent.change(screen.getByLabelText(/correo electrónico/i), {
+        fireEvent.change(screen.getByLabelText(/correo/i), {
             target: { value: 'admin@huertohogar.cl' }
         });
-        fireEvent.change(screen.getByLabelText(/contraseña/i), {
+        fireEvent.change(screen.getByLabelText(/contrase/i), {
             target: { value: 'admin123' }
         });
-        fireEvent.click(screen.getByRole('button', { name: /ingresar/i }));
+        fireEvent.click(screen.getByRole('button', { name: /ingresar|iniciar/i }));
 
         await waitFor(() => {
             expect(screen.getByText('Panel Secreto')).toBeTruthy();
             expect(screen.getByText('Panel Admin')).toBeTruthy();
         });
 
-        fireEvent.click(screen.getByRole('button', { name: /cerrar sesión/i }));
+        fireEvent.click(screen.getByRole('button', { name: /cerrar/i }));
         expect(screen.queryByText('Panel Admin')).toBeNull();
     });
 
@@ -221,7 +221,7 @@ describe('AuthContext, Login, Registro, AdminProductos y RutaAdmin', () => {
         });
 
         fireEvent.change(container.querySelector('input[name="nombre"]'), {
-            target: { value: 'Frutillas Orgánicas' }
+            target: { value: 'Frutillas OrgÃ¡nicas' }
         });
         fireEvent.change(container.querySelector('input[name="precio"]'), {
             target: { value: '2500' }

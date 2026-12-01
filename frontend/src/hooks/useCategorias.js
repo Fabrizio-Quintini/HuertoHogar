@@ -16,7 +16,12 @@ export function useCategorias() {
             .listarCategorias()
             .then((datos) => {
                 if (Array.isArray(datos) && datos.length > 0) {
-                    setCategorias(datos);
+                    const nombres = datos
+                        .map((c) => (typeof c === 'string' ? c : c?.nombre))
+                        .filter(Boolean);
+                    if (nombres.length > 0) {
+                        setCategorias(nombres);
+                    }
                 }
             })
             .catch(() => setCategorias(CATEGORIAS))

@@ -1,4 +1,4 @@
-import Button from 'react-bootstrap/Button';
+﻿import Button from 'react-bootstrap/Button';
 import Container from 'react-bootstrap/Container';
 import Nav from 'react-bootstrap/Nav';
 import NavbarBootstrap from 'react-bootstrap/Navbar';
@@ -57,6 +57,9 @@ function Navbar() {
                             </>
                         ) : (
                             <>
+                                <Nav.Link as={NavLink} to="/mis-pedidos" exact>
+                                    Mis pedidos
+                                </Nav.Link>
                                 <span className="nav-link mb-0">
                                     Hola, <strong>{sesion.nombre}</strong>
                                 </span>

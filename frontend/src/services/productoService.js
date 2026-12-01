@@ -1,15 +1,20 @@
-const API_BASE = 'http://localhost:8080/api';
+﻿const API_BASE = 'http://localhost:8080/api';
+export const CLAVE_SESION = 'hh_sesion';
+
+function obtenerSesion() {
+    try {
+        return JSON.parse(localStorage.getItem(CLAVE_SESION) || 'null');
+    } catch {
+        return null;
+    }
+}
 
 function obtenerHeaders(conAuth = false) {
     const headers = { 'Content-Type': 'application/json' };
     if (conAuth) {
-        try {
-            const sesion = JSON.parse(localStorage.getItem('hh_sesion') || 'null');
-            if (sesion?.token) {
-                headers.Authorization = `Bearer ${sesion.token}`;
-            }
-        } catch {
-            // Sin sesión guardada
+        const sesion = obtenerSesion();
+        if (sesion?.token) {
+            headers.Authorization = `Bearer ${sesion.token}`;
         }
     }
     return headers;
@@ -25,13 +30,14 @@ export function mapearProducto(item) {
         imagen: item?.imagenUrl || item?.imagen || '',
         unidadMedida: item?.unidadMedida || '',
         activo: item?.activo !== undefined ? item.activo : true,
+        categoriaId: item?.categoria?.id ?? null,
         categoria: typeof item?.categoria === 'object' && item?.categoria !== null
             ? item.categoria.nombre || ''
             : item?.categoria || ''
     };
 }
 
-async function solicitar(url, opciones = {}) {
+async function solicitar(url, opciones = {}, { requiereAuth = false } = {}) {
     let respuesta;
     try {
         respuesta = await fetch(url, opciones);
@@ -50,11 +56,34 @@ async function solicitar(url, opciones = {}) {
         datos = null;
     }
 
+    if (respuesta.status === 401 && requiereAuth) {
+        localStorage.removeItem(CLAVE_SESION);
+        throw new Error('Tu sesión expiró o no es válida. Inicia sesión nuevamente.');
+    }
+
+    if (respuesta.status === 403) {
+        throw new Error(datos?.message || 'No tienes permisos para realizar esta acción.');
+    }
+
     if (!respuesta.ok) {
         throw new Error(datos?.message || `Error en el servidor (${respuesta.status})`);
     }
 
     return datos;
+}
+
+function construirPayload(producto, categoriaId) {
+    const idCategoria = Number(categoriaId ?? producto.categoriaId);
+    return {
+        nombre: (producto.nombre || '').trim(),
+        descripcion: (producto.descripcion || '').trim(),
+        precio: Number(producto.precio),
+        stock: Number.isFinite(Number(producto.stock)) ? Number(producto.stock) : 0,
+        imagenUrl: (producto.imagenUrl || producto.imagen || '').trim(),
+        unidadMedida: (producto.unidadMedida || 'unidad').trim(),
+        activo: producto.activo !== undefined ? Boolean(producto.activo) : true,
+        categoriaId: Number.isFinite(idCategoria) ? idCategoria : null
+    };
 }
 
 async function listarProductos() {
@@ -74,40 +103,44 @@ async function listarPorCategoria(categoria) {
 
 async function listarCategorias() {
     const datos = await solicitar(`${API_BASE}/categorias`);
-    return Array.isArray(datos) ? datos.map((c) => c.nombre) : [];
+    return Array.isArray(datos) ? datos : [];
 }
 
 async function crearProducto(producto) {
-    const categorias = await solicitar(`${API_BASE}/categorias`);
-    const encontrada = Array.isArray(categorias)
-        ? categorias.find((c) => c.nombre === producto.categoria)
-        : null;
+    let categoriaId = producto.categoriaId;
+    if (!categoriaId) {
+        const categorias = await listarCategorias();
+        const encontrada = categorias.find((c) => c.nombre === producto.categoria);
+        categoriaId = encontrada?.id;
+    }
 
-    const payload = {
-        nombre: producto.nombre,
-        descripcion: producto.descripcion || '',
-        precio: Number(producto.precio),
-        stock: producto.stock ?? 10,
-        imagenUrl: producto.imagen || '',
-        activo: true,
-        categoriaId: encontrada ? encontrada.id : null
-    };
-
+    const payload = construirPayload(producto, categoriaId);
     const creado = await solicitar(`${API_BASE}/productos`, {
         method: 'POST',
         headers: obtenerHeaders(true),
         body: JSON.stringify(payload)
-    });
+    }, { requiereAuth: true });
 
     return mapearProducto(creado);
 }
 
 async function actualizarProducto(codigo, cambios) {
+    const actual = await obtenerProducto(codigo);
+    const combinado = { ...actual, ...cambios };
+
+    let categoriaId = combinado.categoriaId;
+    if (!categoriaId && combinado.categoria) {
+        const categorias = await listarCategorias();
+        const encontrada = categorias.find((c) => c.nombre === combinado.categoria);
+        categoriaId = encontrada?.id;
+    }
+
+    const payload = construirPayload(combinado, categoriaId);
     const actualizado = await solicitar(`${API_BASE}/productos/${codigo}`, {
         method: 'PUT',
         headers: obtenerHeaders(true),
-        body: JSON.stringify(cambios)
-    });
+        body: JSON.stringify(payload)
+    }, { requiereAuth: true });
     return mapearProducto(actualizado);
 }
 
@@ -115,7 +148,7 @@ async function eliminarProducto(codigo) {
     await solicitar(`${API_BASE}/productos/${codigo}`, {
         method: 'DELETE',
         headers: obtenerHeaders(true)
-    });
+    }, { requiereAuth: true });
     return true;
 }
 

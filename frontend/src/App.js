@@ -1,7 +1,9 @@
-import { BrowserRouter as Router, Route, Switch } from 'react-router-dom';
+﻿import { BrowserRouter as Router, Route, Switch } from 'react-router-dom';
 import RutaAdmin from './components/RutaAdmin';
 import AdminProductos from './pages/AdminProductos';
 import Carrito from './pages/Carrito';
+import DetalleProducto from './pages/DetalleProducto';
+import MisPedidos from './pages/MisPedidos';
 import Inicio from './pages/Inicio';
 import Login from './pages/Login';
 import Nosotros from './pages/Nosotros';
@@ -36,10 +38,30 @@ function App() {
 
                 <Route
                     exact
+                    path="/productos/:codigo"
+                    render={() => (
+                        <LayoutTienda>
+                            <DetalleProducto />
+                        </LayoutTienda>
+                    )}
+                />
+
+                <Route
+                    exact
                     path="/carrito"
                     render={() => (
                         <LayoutTienda>
                             <Carrito />
+                        </LayoutTienda>
+                    )}
+                />
+
+                <Route
+                    exact
+                    path="/mis-pedidos"
+                    render={() => (
+                        <LayoutTienda>
+                            <MisPedidos />
                         </LayoutTienda>
                     )}
                 />
@@ -81,7 +103,7 @@ function App() {
                     render={() => (
                         <LayoutTienda>
                             <Placeholder
-                                titulo="Página no encontrada"
+                                titulo="PÃ¡gina no encontrada"
                                 descripcion="La ruta solicitada no existe en HuertoHogar."
                             />
                         </LayoutTienda>
@@ -93,3 +115,4 @@ function App() {
 }
 
 export default App;
+
