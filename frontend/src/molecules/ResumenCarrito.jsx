@@ -1,7 +1,16 @@
+
 import Boton from '../atoms/Boton';
 import EtiquetaPrecio from '../atoms/EtiquetaPrecio';
 
-function ResumenCarrito({ subtotal, envio, total, totalItems, onVaciar }) {
+function ResumenCarrito({
+                            subtotal,
+                            envio,
+                            total,
+                            totalItems,
+                            onVaciar,
+                            onComprar,
+                            comprando
+                        }) {
     const hayItems = totalItems > 0;
 
     return (
@@ -27,14 +36,18 @@ function ResumenCarrito({ subtotal, envio, total, totalItems, onVaciar }) {
                 <Boton
                     variant="outline-danger"
                     size="sm"
-                    disabled={!hayItems}
+                    disabled={!hayItems || comprando}
                     onClick={onVaciar}
                 >
                     Vaciar carrito
                 </Boton>
 
-                <Boton className="resumen-carrito-comprar" disabled={!hayItems}>
-                    Finalizar compra
+                <Boton
+                    className="resumen-carrito-comprar"
+                    disabled={!hayItems || comprando}
+                    onClick={onComprar}
+                >
+                    {comprando ? 'Procesando compra...' : 'Finalizar compra'}
                 </Boton>
             </div>
         </div>
